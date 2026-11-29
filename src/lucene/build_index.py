@@ -29,7 +29,7 @@ INDEX = "data/lucene/index"
 YEAR_RE = re.compile(r"\b(1[5-9]\d\d|20\d\d)\b")
 
 
-KEYWORDS = ["slug", "scientific_name", "status"]
+KEYWORDS = ["slug", "scientific_name", "status", "source"]  # source: adw | wiki
 RANKS = ["Class", "Order", "Family", "Genus"]  # taxonomy dict keys
 LISTS = ["range", "habitat", "diet"]  # one StringField per value
 # TextField: analyzed, searched by word, scored

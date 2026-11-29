@@ -111,11 +111,15 @@ docker compose up -d spark
 docker compose exec spark spark-submit --driver-memory 3g src/spark/parse_html.py
 docker compose exec spark spark-submit --driver-memory 3g src/spark/wiki_extract.py "data/wiki/dump/*.bz2"
 docker compose exec spark spark-submit --driver-memory 3g src/spark/join.py
+docker compose exec spark spark-submit --driver-memory 3g src/spark/taxonomy_extract.py "data/wiki/dump/*.bz2"
+docker compose exec spark spark-submit --driver-memory 3g src/spark/wiki_ranks.py
 ```
 
 - `parse_html.py`: `data/raw/*.html` to `data/spark/animals.parquet`, then compares the result with `data/animals.jsonl` from stage 1 (0 mismatches).
 - `wiki_extract.py`: the dump (`enwiki-20261001-pages-articles`, 71 bz2 files, 24 GB, in `data/wiki/dump/`) to `data/wiki/species.parquet` (pages with a taxobox: title, taxon, status, authority, lead) and `data/wiki/redirects.parquet`. Without the argument it reads only the first dump file, enough for development. The full run takes about 37 minutes on 6 cores.
 - `join.py`: ADW records joined to wiki pages, directly by scientific name and then through redirects, to `data/wiki/joined.parquet`, plus a report: matched count, status agreement, unmatched sample.
+- `taxonomy_extract.py`: the `Template:Taxonomy/*` pages (one per taxon: rank, parent) to `data/wiki/taxonomy.parquet`. Another pass over the dump, about 40 minutes.
+- `wiki_ranks.py`: walks the parent links from the genus of every species page up to the kingdom, writes kingdom, class, order, family and genus to `data/wiki/ranks.parquet`. Parquet only, a few minutes.
 
 The Spark UI is on `localhost:4040` while a job runs. Run one job at a time, the container has a 5 GB memory limit.
 
@@ -124,8 +128,12 @@ The Spark UI is on `localhost:4040` while a job runs. Run one job at a time, the
 PyLucene runs in its own container (`coady/pylucene:10.0`). Input is one JSON
 file exported from Spark, output is the index in `data/lucene/index/`.
 
+The export holds every ADW account plus every Wikipedia species or subspecies
+whose taxonomy chain ends in Animalia and that has no ADW account (`source`
+field: `adw` or `wiki`).
+
 ```
-docker compose exec spark spark-submit --driver-memory 2g src/spark/export_lucene.py
+docker compose exec spark spark-submit --driver-memory 3g src/spark/export_lucene.py
 docker compose up -d lucene
 docker compose exec lucene python3 src/lucene/build_index.py
 docker compose exec lucene python3 src/lucene/search.py "lions in africa"
@@ -135,9 +143,22 @@ docker compose exec lucene python3 src/lucene/search.py "cheeta~1"
 docker compose exec lucene python3 src/lucene/search.py "family:Felidae" --year 1750-1800
 ```
 
-Exact fields (`status`, `family`, `diet`, ...) take `field:value`, bare words
-search the full text. `--year LO-HI` adds a range on the description year.
-The old index is still `uv run dev search "<query>" --stem`.
+Exact fields (`status`, `family`, `diet`, `source`, ...) take `field:value`.
+Bare words search five fields with boosts (title and common name 3, scientific
+name and lead 2, text 1) and every word must match; `--fields text --op or`
+restores the single-field OR behaviour. `--year LO-HI` adds a range on the
+description year. The old index is still `uv run dev search "<query>" --stem`.
+
+## Evaluation
+
+```
+bash scripts/eval_runs.sh          # runs the gold queries on both indexes, saves rankings and timings
+uv run python -m src.evaluate      # P@10, R@10, AP, MAP, 11-point interpolated precision
+uv run python -m src.plot_pr       # the 11-point curve as docs/pr_curve.png (matplotlib, dev group)
+```
+
+Gold standard in `data/eval/gold.json`: Google results restricted to
+animaldiversity.org and en.wikipedia.org, species pages only.
 
 ## Extras
 

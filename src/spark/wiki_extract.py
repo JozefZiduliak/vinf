@@ -25,6 +25,21 @@ SUBSPECIES_RE = field_re(
 ABBREVIATED_GENUS_RE = r"^[A-Z][a-z]?\.\s*"  # "P. leo" -> "leo"
 STATUS_RE = field_re("status")
 STATUS_SYSTEM_RE = field_re("status_system")
+# ranks are written in the page only by the old {{Taxobox}}; {{Speciesbox}} pages
+# take them from Template:Taxonomy/* pages, so these stay empty there
+REGNUM_RE = field_re("regnum")
+CLASSIS_RE = field_re("classis")
+ORDO_RE = field_re("ordo")
+FAMILIA_RE = field_re("familia")
+# lead sentence fallback for the kingdom: "is a species of [[flowering plant]]"
+PLANT_LEAD_RE = (
+    r"(?i)\b(plants?|flowering|fungus|fungi|mushroom|lichen|moss|mosses|alga|algae"
+    r"|fern|tree|shrub|grass|orchid|bacteri)"
+)
+ANIMAL_LEAD_RE = (
+    r"(?i)\b(animal|mammal|bird|fish|insect|beetle|moth|butterfl|spider|snake|lizard"
+    r"|frog|reptile|amphibian|rodent|bat|shark|crab|snail|worm|wasp|bee|ant|fly|flies)"
+)
 AUTHORITY_RE = r"(?m)^\s*\|\s*authority\s*=\s*(.*)$"
 LEAD_RE = (
     r"(?m)^([A-Za-z][^\n]*'''[^\n]*)$"  # first prose line with bold = lead sentence
@@ -57,6 +72,20 @@ def clean_wikitext(col):
         col, r"\(\s*[;,]\s*", "("
     )  # "(; Orycteropus afer)" after a dropped {{IPAc-en}}
     return F.trim(col)
+
+
+def clean_article(col):
+    """Whole article to plain text: drop infobox and other templates, files,
+    categories, refs, comments, headings and tables, then unwrap links."""
+    for _ in range(3):  # TEMPLATE_RE has no nesting, three passes peel {{a|{{b}}}}
+        col = F.regexp_replace(col, TEMPLATE_RE, "")
+    col = F.regexp_replace(col, r"(?s)<!--.*?-->", "")
+    col = F.regexp_replace(col, r"(?s)\{\|.*?\|\}", "")  # tables
+    col = F.regexp_replace(col, r"\[\[(?:File|Image|Category):[^\]]*\]\]", "")
+    col = F.regexp_replace(col, r"(?m)^=+\s*(.*?)\s*=+$", "$1")  # == Heading ==
+    col = clean_wikitext(col)
+    col = F.regexp_replace(col, r"<[^>]+>", " ")  # leftover html tags
+    return F.trim(F.regexp_replace(col, r"\s+", " "))
 
 
 if __name__ == "__main__":
@@ -99,6 +128,10 @@ if __name__ == "__main__":
         .withColumn(
             "status_system", F.trim(F.regexp_extract("text", STATUS_SYSTEM_RE, 1))
         )
+        .withColumn("regnum", clean_name(F.regexp_extract("text", REGNUM_RE, 1)))
+        .withColumn("classis", clean_name(F.regexp_extract("text", CLASSIS_RE, 1)))
+        .withColumn("ordo", clean_name(F.regexp_extract("text", ORDO_RE, 1)))
+        .withColumn("familia", clean_name(F.regexp_extract("text", FAMILIA_RE, 1)))
     )
 
     # subspecies pages need the three-word name, otherwise "Caucasian moose" and
@@ -117,9 +150,30 @@ if __name__ == "__main__":
         "authority", clean_wikitext(F.regexp_extract("text", AUTHORITY_RE, 1))
     ).withColumn("lead", clean_wikitext(F.regexp_extract("text", LEAD_RE, 1)))
 
+    # kingdom: the old {{Taxobox}} says it; otherwise guess from the lead sentence
+    species = species.withColumn(
+        "kingdom",
+        F.when(F.col("regnum") != "", F.col("regnum"))
+        .when(F.col("lead").rlike(PLANT_LEAD_RE), F.lit("Plantae?"))
+        .when(F.col("lead").rlike(ANIMAL_LEAD_RE), F.lit("Animalia?"))
+        .otherwise(F.lit("")),
+    )
+    species = species.withColumn("wiki_text", clean_article(F.col("text")))
+
     redirects.write.mode("overwrite").parquet("data/wiki/redirects.parquet")
     species.select(
-        "title", "taxon", "status", "status_system", "authority", "lead"
+        "title",
+        "taxon",
+        "status",
+        "status_system",
+        "authority",
+        "lead",
+        "regnum",
+        "classis",
+        "ordo",
+        "familia",
+        "kingdom",
+        "wiki_text",
     ).write.mode("overwrite").parquet("data/wiki/species.parquet")
 
     # stats from the written parquet: fast, no second pass over the dump
@@ -131,6 +185,9 @@ if __name__ == "__main__":
         "binomial:",
         species.filter(F.col("taxon").rlike(r"^[A-Z][a-z]+ [a-z]+$")).count(),
     )
+    for col in ("regnum", "classis", "ordo", "familia"):
+        print(f"{col}:", species.filter(F.col(col) != "").count())
+    species.groupBy("kingdom").count().orderBy(F.desc("count")).show(10)
     species.filter(F.col("title") == "Lion").show(vertical=True, truncate=120)
 
     spark.stop()
