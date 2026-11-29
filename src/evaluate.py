@@ -117,7 +117,7 @@ def main() -> None:
     for system in systems:
         print(f"| {system} | {sum(aps[system]) / len(aps[system]):.3f} |")
     print()
-    print(f"11-bodová interpolovaná precision, priemer cez {len(gold)} dopyty")
+    print(f"11-bodová interpolovaná precision, priemer cez dopyty ({len(gold)})")
     print("| recall | " + " | ".join(systems) + " |")
     print("|---|" + "---|" * len(systems))
     for i, level in enumerate(LEVELS):

@@ -1,6 +1,6 @@
 # 2. odovzdanie – Spark, Wikipedia, PyLucene, vyhodnotenie
 
-Kód: https://github.com/JozefZiduliak/vinf (tag `v0.8.1`), ZIP priložený. Podrobnosti po konzultáciách: `3.konzultacia` (Spark, dump, join), `4.konzultacia` (Lucene), `5.konzultacia` (vyhodnotenie). Táto stránka ich skladá podľa bodov zadania.
+Kód: https://github.com/JozefZiduliak/vinf (tag `v0.8.2`), ZIP priložený. Podrobnosti po konzultáciách: `3.konzultacia` (Spark, dump, join), `4.konzultacia` (Lucene), `5.konzultacia` (vyhodnotenie). Táto stránka ich skladá podľa bodov zadania.
 
 ## 1. Architektúra distribuovaného spracovania (Apache Spark)
 
@@ -267,12 +267,13 @@ Zlatý štandard podľa prednášky: Google obmedzený na naše dve domény (`si
 | hibernates during winter | žiadna stránka druhu; všetkých 10 výsledkov sú pojmové články (Hibernation, Winter rest, Torpor, Hibernaculum, Overwintering...) (0) |
 | nocturnal desert rodent | Cairo spiny mouse, Jaculus blanfordi, Allactaga euphratica, Jaculus jaculus, Desert woodrat, Arizona pocket mouse, Peromyscus eremicus, Pale kangaroo mouse (8) |
 | mammal that lays eggs | Platypus (1) |
+| Panthera leo | Lion a ADW účet Panthera leo (ten istý dokument), Panthera leo leo, American lion, Panthera fossilis, Leopard (5) |
 
-Zoznamy overené v prehliadači 29.11.2026. Dopyt „hibernates during winter“ nemá v zlatom štandarde nič, preto je mimo metrík (delilo by sa nulou); v porovnaní s Google a ADW nižšie ostáva. Metriky sú teda cez 4 dopyty, 27 relevantných stránok, všetky sú v indexe.
+Zoznamy overené v prehliadači 29.11.2026. Dopyt „hibernates during winter“ nemá v zlatom štandarde nič, preto je mimo metrík (delilo by sa nulou); v porovnaní s Google a ADW nižšie ostáva. Namiesto neho je v metrikách šiesty dopyt z prvej konzultácie, „Panthera leo“ (presné vedecké meno). Metriky sú teda cez 5 dopytov, 32 relevantných dokumentov, všetky sú v indexe.
 
 Tri systémy: `old` = index z prvej časti (TF-IDF, 4 239 dokumentov), `k4` = nový Lucene index s dopytom ako na 4. konzultácii (len pole `text`, OR), `new` = ten istý index, 5 polí s váhami, AND. Každý dopyt spustený s `--top-k 50`, výstup uložený (`data/eval/runs/`), metriky počíta `src/evaluate.py`.
 
-Metriky: P@10 (relevantné v prvých 10 / 10), R@10 (relevantné v prvých 10 / počet relevantných v zlatom štandarde), AP (priemer precision na pozíciách relevantných dokumentov v 50, nenájdený prispieva 0), MAP (priemer AP cez 4 dopyty so zlatým zoznamom), 11-bodová interpolovaná precision (pre recall 0,0 až 1,0 najlepšia precision pri aspoň takom recalle, priemer cez dopyty).
+Metriky: P@10 (relevantné v prvých 10 / 10), R@10 (relevantné v prvých 10 / počet relevantných v zlatom štandarde), AP (priemer precision na pozíciách relevantných dokumentov v 50, nenájdený prispieva 0), MAP (priemer AP cez 5 dopytov so zlatým zoznamom), 11-bodová interpolovaná precision (pre recall 0,0 až 1,0 najlepšia precision pri aspoň takom recalle, priemer cez dopyty).
 
 | dopyt | systém | P@10 | R@10 | AP | zásahy v top 10 |
 |---|---|---|---|---|---|
@@ -288,36 +289,40 @@ Metriky: P@10 (relevantné v prvých 10 / 10), R@10 (relevantné v prvých 10 / 
 | mammal that lays eggs | old | 0.00 | 0.00 | 0.00 | `----------` |
 | mammal that lays eggs | k4 | 0.00 | 0.00 | 0.00 | `----------` |
 | mammal that lays eggs | new | 0.10 | 1.00 | 1.00 | `+---------` |
+| Panthera leo | old | 0.20 | 0.40 | 0.40 | `++--------` |
+| Panthera leo | k4 | 0.10 | 0.20 | 0.15 | `--+-------` |
+| Panthera leo | new | 0.40 | 0.80 | 0.54 | `+--+----++` |
 
 | systém | MAP |
 |---|---|
-| old | 0.003 |
-| k4 | 0.011 |
-| new | 0.353 |
+| old | 0.082 |
+| k4 | 0.038 |
+| new | 0.390 |
 
 Príklad výpočtu, „yellow parrot australia“, systém `new`, zlatý štandard 9 stránok, v 50 výsledkoch je 8 z nich na pozíciách 3, 12, 13, 26, 28, 29, 35, 45. P@10 = 1/10, R@10 = 1/9, AP = (1/3 + 2/12 + 3/13 + 4/26 + 5/28 + 6/29 + 7/35 + 8/45) / 9 = 0,18. Pre 11 bodov: recall po zásahoch 0,11 … 0,89, pre každú úroveň X max precision z riadkov s recallom ≥ X, od 0,9 nula (jedna stránka nenájdená).
 
-11-bodová interpolovaná precision, priemer cez 4 dopyty:
+11-bodová interpolovaná precision, priemer cez 5 dopytov:
 
 | recall | old | k4 | new |
 |---|---|---|---|
-| 0.0 | 0.02 | 0.03 | 0.54 |
-| 0.1 | 0.02 | 0.03 | 0.54 |
-| 0.2 | 0.01 | 0.03 | 0.40 |
-| 0.3 | 0.00 | 0.03 | 0.40 |
-| 0.4 | 0.00 | 0.03 | 0.36 |
-| 0.5 | 0.00 | 0.00 | 0.34 |
-| 0.6 | 0.00 | 0.00 | 0.34 |
-| 0.7 | 0.00 | 0.00 | 0.30 |
-| 0.8 | 0.00 | 0.00 | 0.29 |
-| 0.9 | 0.00 | 0.00 | 0.25 |
-| 1.0 | 0.00 | 0.00 | 0.25 |
+| 0.0 | 0.21 | 0.09 | 0.63 |
+| 0.1 | 0.21 | 0.09 | 0.63 |
+| 0.2 | 0.21 | 0.09 | 0.52 |
+| 0.3 | 0.20 | 0.06 | 0.42 |
+| 0.4 | 0.20 | 0.06 | 0.39 |
+| 0.5 | 0.00 | 0.03 | 0.36 |
+| 0.6 | 0.00 | 0.03 | 0.36 |
+| 0.7 | 0.00 | 0.02 | 0.33 |
+| 0.8 | 0.00 | 0.02 | 0.33 |
+| 0.9 | 0.00 | 0.00 | 0.29 |
+| 1.0 | 0.00 | 0.00 | 0.29 |
 
 ![PR krivka](docs/pr_curve.png)
 
 - Starý index má dva stropy. Papagáje z prvého dopytu v ADW väčšinou nie sú, nemá ich ako nájsť. Pri „carnivore africa endangered“ sú všetky zlaté stránky ADW účty a starý index ich má, ale dve nájdené radí až na 40. a 48. miesto.
-- Lucene s pôvodným dopytom (`k4`) je len o málo lepší než starý index (MAP 0,011 oproti 0,003), hoci má 70-krát viac dokumentov a zlaté stránky v indexe sú. Väčší index sám o sebe nepomohol: jedno pole, OR, krátke stuby vyhrávajú nad dlhými účtami.
-- Päť polí s váhami a AND dáva MAP 0,353. Pri „mammal that lays eggs“ je vtákopysk prvý, AP 1,0; P@10 je 0,1 len preto, že zlatý štandard má jednu položku.
+- Lucene s pôvodným dopytom (`k4`) je nad veľkým indexom horší než starý index (MAP 0,038 oproti 0,082). Rozhodol dopyt „Panthera leo“: starý index má leoparda a leva na 1. a 2. mieste, `k4` dáva pred ne krátke wiki stuby vyhynutých druhov rodu Panthera. Väčší index sám o sebe uškodil: jedno pole, OR, krátke dokumenty vyhrávajú nad dlhými účtami.
+- Päť polí s váhami a AND dáva MAP 0,390 a ako jediný systém dosiahne recall 1,0. Pri „mammal that lays eggs“ je vtákopysk prvý, AP 1,0; P@10 je 0,1 len preto, že zlatý štandard má jednu položku.
+- Slabina `new`: pri „Panthera leo“ je ADW účet leva až deviaty, pred ním sú wiki stránky poddruhov, ktoré majú obe slová v krátkom názve. Riešením by bola vyššia váha pre presnú zhodu mena alebo pre `source:adw`.
 - Zlatý štandard z Google je prísny: Google radí podľa popularity, my podľa slov. Superb parrot je pre textový systém správna odpoveď na „yellow parrot australia“, Google ho v prvej desiatke nemá.
 
 ### Rýchlosť
@@ -331,12 +336,13 @@ Príklad výpočtu, „yellow parrot australia“, systém `new`, zlatý štanda
 | hibernates during winter | 0.21 | 0.47 |
 | nocturnal desert rodent | 0.18 | 0.43 |
 | mammal that lays eggs | 0.18 | 0.47 |
+| Panthera leo | 0.20 | 0.47 |
 
 Starý index má 4 239 dokumentov v troch súboroch, nový 291 917 v Lucene segmentoch. Rozdiel je štart JVM, samotný dopyt v Lucene trvá jednotky milisekúnd. Budovanie: starý 1,5 s, nový 25 s.
 
 ### Naše riešenie vs. Google a vyhľadávanie ADW
 
-Prvých 5 výsledkov. Google obmedzený na obe domény, len stránky druhov. ADW: pole Search na animaldiversity.org, odpísané ručne 29.11.2026.
+Päť voľných textových dopytov z prvej konzultácie, prvých 5 výsledkov. Google obmedzený na obe domény, len stránky druhov. ADW: pole Search na animaldiversity.org, odpísané ručne 29.11.2026.
 
 | dopyt | náš index (new) | Google | ADW search |
 |---|---|---|---|
@@ -352,6 +358,6 @@ Vyhľadávanie ADW sa správa ako náš `k4`: hľadá slová kdekoľvek v texte,
 
 ## 6. GitHub a ZIP
 
-- Repozitár: https://github.com/JozefZiduliak/vinf, tag `v0.8.1`.
-- ZIP: `git archive --format=zip -o vinf-v0.8.1.zip v0.8.1` (bez `data/`, tá je git-ignored; dump, parquety a index sa dajú zreprodukovať príkazmi v `README.md`).
+- Repozitár: https://github.com/JozefZiduliak/vinf, tag `v0.8.2`.
+- ZIP: `git archive --format=zip -o vinf-v0.8.2.zip v0.8.2` (bez `data/`, tá je git-ignored; dump, parquety a index sa dajú zreprodukovať príkazmi v `README.md`).
 - Spustenie celej pipeline a všetkých dopytov: `README.md`, sekcie Stage 2, Stage 3, Evaluation.
