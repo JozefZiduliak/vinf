@@ -231,7 +231,3 @@ Vyhľadávanie ADW sa správa ako náš `k4`: hľadá slová kdekoľvek v texte,
 - Pri „carnivore africa endangered" je prvý rad Carnivora a druhý parazit tongueworm, leopard až piaty. Pri „mammal that lays eggs" je prvá trieda Mammalia, potom vták, podtrieda, komár a mucha; vtákopysk v prvých 10 nie je. Presne to, čo robil náš index pred ladením dopytu.
 - ADW vracia aj stránky radov a tried (Carnivora, Mammalia, Prototheria), náš index má len druhy.
 - Papagáje: ADW má pre dopyt len 4 druhy, všetky sú aj u nás, ale náš index ich dal až za 20. miesto, lebo 287 tisíc wiki stránok papagájov má slová dopytu v názve.
-
-## Čo ostáva do odovzdania
-
-- Prezentácia, stránka `2.odovzdanie` z K3 + K4 + K5, ZIP.
