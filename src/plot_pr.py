@@ -4,20 +4,18 @@ averaged over the gold queries. Same inputs as src.evaluate.
     uv run python -m src.plot_pr        # writes docs/pr_curve.png
 """
 
-import json
-
 import matplotlib
 
 matplotlib.use("Agg")  # no display needed
 import matplotlib.pyplot as plt
 
-from src.evaluate import EVAL, LEVELS, interpolated, load_lookup, resolve
+from src.evaluate import EVAL, LEVELS, interpolated, load_gold, load_lookup, resolve
 
 OUTPUT = "docs/pr_curve.png"
 
 
 def main() -> None:
-    gold = {k: v for k, v in json.loads((EVAL / "gold.json").read_text()).items() if not k.startswith("_")}
+    gold = load_gold()
     lookup = load_lookup()
     systems = sorted(p.name for p in (EVAL / "runs").iterdir() if p.is_dir())
 

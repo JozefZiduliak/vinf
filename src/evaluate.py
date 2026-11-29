@@ -69,8 +69,22 @@ def interpolated(ranked: list[str], relevant: set[str]) -> list[float]:
     return [max((p for r, p in points if r >= level), default=0.0) for level in LEVELS]
 
 
+def load_gold() -> dict[str, dict]:
+    """Gold queries. A query Google answered with no species page has an empty
+    list: nothing can be relevant, so it is left out of every metric."""
+    gold = {}
+    for qid, q in json.loads((EVAL / "gold.json").read_text()).items():
+        if qid.startswith("_"):
+            continue
+        if not q["relevant"]:
+            print(f"{qid} ({q['query']}): empty gold, left out of the metrics")
+            continue
+        gold[qid] = q
+    return gold
+
+
 def main() -> None:
-    gold = {k: v for k, v in json.loads((EVAL / "gold.json").read_text()).items() if not k.startswith("_")}
+    gold = load_gold()
     lookup = load_lookup()
     systems = sorted(p.name for p in (EVAL / "runs").iterdir() if p.is_dir())
 
@@ -103,7 +117,7 @@ def main() -> None:
     for system in systems:
         print(f"| {system} | {sum(aps[system]) / len(aps[system]):.3f} |")
     print()
-    print("11-bodová interpolovaná precision, priemer cez dopyty")
+    print(f"11-bodová interpolovaná precision, priemer cez {len(gold)} dopyty")
     print("| recall | " + " | ".join(systems) + " |")
     print("|---|" + "---|" * len(systems))
     for i, level in enumerate(LEVELS):

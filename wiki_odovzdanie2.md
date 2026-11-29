@@ -1,6 +1,6 @@
 # 2. odovzdanie – Spark, Wikipedia, PyLucene, vyhodnotenie
 
-Kód: https://github.com/JozefZiduliak/vinf (tag `v0.8.0`), ZIP priložený. Podrobnosti po konzultáciách: `3.konzultacia` (Spark, dump, join), `4.konzultacia` (Lucene), `5.konzultacia` (vyhodnotenie). Táto stránka ich skladá podľa bodov zadania.
+Kód: https://github.com/JozefZiduliak/vinf (tag `v0.8.1`), ZIP priložený. Podrobnosti po konzultáciách: `3.konzultacia` (Spark, dump, join), `4.konzultacia` (Lucene), `5.konzultacia` (vyhodnotenie). Táto stránka ich skladá podľa bodov zadania.
 
 ## 1. Architektúra distribuovaného spracovania (Apache Spark)
 
@@ -262,64 +262,63 @@ Zlatý štandard podľa prednášky: Google obmedzený na naše dve domény (`si
 
 | dopyt | relevantné stránky (Google, len druhy) |
 |---|---|
-| yellow parrot australia | Pale-headed rosella, Yellow-tailed black cockatoo, Regent parrot, Sulphur-crested cockatoo, Scaly-breasted lorikeet, Australian king parrot, Rock parrot, Australian ringneck (8) |
-| carnivore africa endangered | Ethiopian wolf, African wild dog, Cheetah, Caracal, Striped hyena, Northwest African cheetah, Northeast African cheetah (7) |
-| hibernates during winter | Agonopterix umbellana, Southern African hedgehog, European green toad, Cinnamon bear, Tropidoclonion lineatum, Long-toed salamander, Marmota marmota, Pool frog (8) |
-| nocturnal desert rodent | Pale kangaroo mouse, Gobi jerboa, Desert woodrat, Dipodomys deserti, Cairo spiny mouse, Maghreb garden dormouse (6) |
-| mammal that lays eggs | Platypus, Short-beaked echidna (2) |
+| yellow parrot australia | Pale-headed rosella, Yellow-crested cockatoo, Orange-bellied parrot, Regent parrot, Crimson rosella, Australian ringneck, Eastern rosella, Rainbow lorikeet, Golden-shouldered parrot (9) |
+| carnivore africa endangered | ADW účty: Genetta tigrina, Cryptoprocta ferox, Canis simensis, Gyps rueppellii, Propithecus candidus, Eupleres goudotii, Mungotictis decemlineata, Necrosyrtes monachus, Lycaon pictus (9) |
+| hibernates during winter | žiadna stránka druhu; všetkých 10 výsledkov sú pojmové články (Hibernation, Winter rest, Torpor, Hibernaculum, Overwintering...) (0) |
+| nocturnal desert rodent | Cairo spiny mouse, Jaculus blanfordi, Allactaga euphratica, Jaculus jaculus, Desert woodrat, Arizona pocket mouse, Peromyscus eremicus, Pale kangaroo mouse (8) |
+| mammal that lays eggs | Platypus (1) |
+
+Zoznamy overené v prehliadači 29.11.2026. Dopyt „hibernates during winter“ nemá v zlatom štandarde nič, preto je mimo metrík (delilo by sa nulou); v porovnaní s Google a ADW nižšie ostáva. Metriky sú teda cez 4 dopyty, 27 relevantných stránok, všetky sú v indexe.
 
 Tri systémy: `old` = index z prvej časti (TF-IDF, 4 239 dokumentov), `k4` = nový Lucene index s dopytom ako na 4. konzultácii (len pole `text`, OR), `new` = ten istý index, 5 polí s váhami, AND. Každý dopyt spustený s `--top-k 50`, výstup uložený (`data/eval/runs/`), metriky počíta `src/evaluate.py`.
 
-Metriky: P@10 (relevantné v prvých 10 / 10), R@10 (relevantné v prvých 10 / počet relevantných v zlatom štandarde), AP (priemer precision na pozíciách relevantných dokumentov v 50, nenájdený prispieva 0), MAP (priemer AP cez 5 dopytov), 11-bodová interpolovaná precision (pre recall 0,0 až 1,0 najlepšia precision pri aspoň takom recalle, priemer cez dopyty).
+Metriky: P@10 (relevantné v prvých 10 / 10), R@10 (relevantné v prvých 10 / počet relevantných v zlatom štandarde), AP (priemer precision na pozíciách relevantných dokumentov v 50, nenájdený prispieva 0), MAP (priemer AP cez 4 dopyty so zlatým zoznamom), 11-bodová interpolovaná precision (pre recall 0,0 až 1,0 najlepšia precision pri aspoň takom recalle, priemer cez dopyty).
 
 | dopyt | systém | P@10 | R@10 | AP | zásahy v top 10 |
 |---|---|---|---|---|---|
 | yellow parrot australia | old | 0.00 | 0.00 | 0.00 | `----------` |
-| yellow parrot australia | k4 | 0.10 | 0.12 | 0.07 | `-------+--` |
-| yellow parrot australia | new | 0.10 | 0.12 | 0.16 | `--+-------` |
-| carnivore africa endangered | old | 0.00 | 0.00 | 0.00 | `----------` |
+| yellow parrot australia | k4 | 0.00 | 0.00 | 0.04 | `----------` |
+| yellow parrot australia | new | 0.10 | 0.11 | 0.18 | `--+-------` |
+| carnivore africa endangered | old | 0.00 | 0.00 | 0.01 | `----------` |
 | carnivore africa endangered | k4 | 0.00 | 0.00 | 0.00 | `----------` |
-| carnivore africa endangered | new | 0.10 | 0.14 | 0.11 | `-+--------` |
-| hibernates during winter | old | 0.10 | 0.12 | 0.03 | `------+---` |
-| hibernates during winter | k4 | 0.00 | 0.00 | 0.01 | `----------` |
-| hibernates during winter | new | 0.10 | 0.12 | 0.03 | `---+------` |
-| nocturnal desert rodent | old | 0.00 | 0.00 | 0.01 | `----------` |
-| nocturnal desert rodent | k4 | 0.00 | 0.00 | 0.01 | `----------` |
-| nocturnal desert rodent | new | 0.30 | 0.50 | 0.28 | `--+--+---+` |
+| carnivore africa endangered | new | 0.10 | 0.11 | 0.10 | `-+--------` |
+| nocturnal desert rodent | old | 0.00 | 0.00 | 0.00 | `----------` |
+| nocturnal desert rodent | k4 | 0.00 | 0.00 | 0.00 | `----------` |
+| nocturnal desert rodent | new | 0.10 | 0.12 | 0.13 | `--+-------` |
 | mammal that lays eggs | old | 0.00 | 0.00 | 0.00 | `----------` |
 | mammal that lays eggs | k4 | 0.00 | 0.00 | 0.00 | `----------` |
-| mammal that lays eggs | new | 0.20 | 1.00 | 0.75 | `+--+------` |
+| mammal that lays eggs | new | 0.10 | 1.00 | 1.00 | `+---------` |
 
 | systém | MAP |
 |---|---|
-| old | 0.008 |
-| k4 | 0.018 |
-| new | 0.266 |
+| old | 0.003 |
+| k4 | 0.011 |
+| new | 0.353 |
 
-Príklad výpočtu, „yellow parrot australia“, systém `new`, zlatý štandard 8 stránok, v 50 výsledkoch je 6 z nich na pozíciách 3, 11, 14, 25, 26, 28. P@10 = 1/10, R@10 = 1/8, AP = (1/3 + 2/11 + 3/14 + 4/25 + 5/26 + 6/28) / 8 = 0,16. Pre 11 bodov: recall po zásahoch 0,125 … 0,75, pre každú úroveň X max precision z riadkov s recallom ≥ X, od 0,8 nula (dve stránky nenájdené).
+Príklad výpočtu, „yellow parrot australia“, systém `new`, zlatý štandard 9 stránok, v 50 výsledkoch je 8 z nich na pozíciách 3, 12, 13, 26, 28, 29, 35, 45. P@10 = 1/10, R@10 = 1/9, AP = (1/3 + 2/12 + 3/13 + 4/26 + 5/28 + 6/29 + 7/35 + 8/45) / 9 = 0,18. Pre 11 bodov: recall po zásahoch 0,11 … 0,89, pre každú úroveň X max precision z riadkov s recallom ≥ X, od 0,9 nula (jedna stránka nenájdená).
 
-11-bodová interpolovaná precision, priemer cez 5 dopytov:
+11-bodová interpolovaná precision, priemer cez 4 dopyty:
 
 | recall | old | k4 | new |
 |---|---|---|---|
-| 0.0 | 0.04 | 0.06 | 0.49 |
-| 0.1 | 0.04 | 0.06 | 0.49 |
-| 0.2 | 0.02 | 0.04 | 0.35 |
-| 0.3 | 0.00 | 0.04 | 0.34 |
-| 0.4 | 0.00 | 0.04 | 0.34 |
-| 0.5 | 0.00 | 0.04 | 0.32 |
-| 0.6 | 0.00 | 0.00 | 0.22 |
-| 0.7 | 0.00 | 0.00 | 0.22 |
-| 0.8 | 0.00 | 0.00 | 0.18 |
-| 0.9 | 0.00 | 0.00 | 0.10 |
-| 1.0 | 0.00 | 0.00 | 0.10 |
+| 0.0 | 0.02 | 0.03 | 0.54 |
+| 0.1 | 0.02 | 0.03 | 0.54 |
+| 0.2 | 0.01 | 0.03 | 0.40 |
+| 0.3 | 0.00 | 0.03 | 0.40 |
+| 0.4 | 0.00 | 0.03 | 0.36 |
+| 0.5 | 0.00 | 0.00 | 0.34 |
+| 0.6 | 0.00 | 0.00 | 0.34 |
+| 0.7 | 0.00 | 0.00 | 0.30 |
+| 0.8 | 0.00 | 0.00 | 0.29 |
+| 0.9 | 0.00 | 0.00 | 0.25 |
+| 1.0 | 0.00 | 0.00 | 0.25 |
 
 ![PR krivka](docs/pr_curve.png)
 
-- Starý index nemôže nájsť wiki stránky, ktoré v ADW nie sú (Gobi jerboa, Pool frog). Jeho strop je nižší už pre dáta.
-- Lucene s pôvodným dopytom (`k4`) je len o málo lepší než starý index, hoci má 70-krát viac dokumentov. Väčší index sám nepomohol: jedno pole, OR, krátke stuby vyhrávajú nad dlhými účtami.
-- Päť polí s váhami a AND dáva MAP 0,266. Pri „mammal that lays eggs“ recall 1,0, precision 0,2 len preto, že zlatý štandard má 2 položky.
-- Zlatý štandard z Google je prísny: Google radí podľa popularity, my podľa slov; Superb parrot je pre textový systém správna odpoveď na „yellow parrot australia“, Google ho nemá.
+- Starý index má dva stropy. Papagáje z prvého dopytu v ADW väčšinou nie sú, nemá ich ako nájsť. Pri „carnivore africa endangered“ sú všetky zlaté stránky ADW účty a starý index ich má, ale dve nájdené radí až na 40. a 48. miesto.
+- Lucene s pôvodným dopytom (`k4`) je len o málo lepší než starý index (MAP 0,011 oproti 0,003), hoci má 70-krát viac dokumentov a zlaté stránky v indexe sú. Väčší index sám o sebe nepomohol: jedno pole, OR, krátke stuby vyhrávajú nad dlhými účtami.
+- Päť polí s váhami a AND dáva MAP 0,353. Pri „mammal that lays eggs“ je vtákopysk prvý, AP 1,0; P@10 je 0,1 len preto, že zlatý štandard má jednu položku.
+- Zlatý štandard z Google je prísny: Google radí podľa popularity, my podľa slov. Superb parrot je pre textový systém správna odpoveď na „yellow parrot australia“, Google ho v prvej desiatke nemá.
 
 ### Rýchlosť
 
@@ -341,18 +340,18 @@ Prvých 5 výsledkov. Google obmedzený na obe domény, len stránky druhov. ADW
 
 | dopyt | náš index (new) | Google | ADW search |
 |---|---|---|---|
-| yellow parrot australia | Yellow-fronted parrot, Superb parrot, Regent parrot, Ground parrot, Mulga parrot | Pale-headed rosella, Yellow-tailed black cockatoo, Regent parrot, Sulphur-crested cockatoo, Scaly-breasted lorikeet | eclectus parrot, budgerigar, palm cockatoo, cockatiel (len 4 výsledky) |
-| carnivore africa endangered | Long-fingered bat, Ethiopian wolf, Desert monitor, Red steenbras, Geometric tortoise | Ethiopian wolf, African wild dog, Cheetah, Caracal, Striped hyena | Carnivora (rad), tongueworm (parazit), four-toed sengi, yellowbelly sea snake, leopard (asi 85 výsledkov) |
-| hibernates during winter | Himalayan brown bear, Small tortoiseshell, Northern yellow bat, Pool frog, Common raccoon dog | Agonopterix umbellana, Southern African hedgehog, European green toad, Cinnamon bear, Tropidoclonion lineatum | Columbian ground squirrel, Indiana bat, woodland dormouse, Uinta ground squirrel, Olympic marmot |
-| nocturnal desert rodent | Desert pygmy mouse, Desert dormouse, Desert woodrat, Desert hedgehog, Desert pocket mouse | Pale kangaroo mouse, Gobi jerboa, Desert woodrat, Dipodomys deserti, Cairo spiny mouse | Noctua pronuba (mora), Bobrinski's jerboa, fat-tailed gerbil, Goldman's woodrat, small five-toed jerboa |
-| mammal that lays eggs | Platypus, Ixodes ricinus, Long-crested eagle, Short-beaked echidna, Boat-billed heron | Platypus, Short-beaked echidna | Mammalia (trieda), greater honeyguide (vták), Prototheria (podtrieda), Culex tarsalis (komár), Hypoderma lineatum (mucha) |
+| yellow parrot australia | Yellow-fronted parrot, Superb parrot, Regent parrot, Ground parrot, Mulga parrot | Pale-headed rosella, Yellow-crested cockatoo, Orange-bellied parrot, Regent parrot, Crimson rosella | eclectus parrot, budgerigar, palm cockatoo, cockatiel (len 4 výsledky) |
+| carnivore africa endangered | Long-fingered bat, Ethiopian wolf, Desert monitor, Red steenbras, Geometric tortoise | Genetta tigrina (cape genet), Cryptoprocta ferox (fossa), Canis simensis (Ethiopian wolf), Gyps rueppellii (Rüppell's vulture), Propithecus candidus (silky sifaka) | Carnivora (rad), tongueworm (parazit), four-toed sengi, yellowbelly sea snake, leopard (asi 85 výsledkov) |
+| hibernates during winter | Himalayan brown bear, Small tortoiseshell, Northern yellow bat, Pool frog, Common raccoon dog | žiadny druh: Hibernation, Winter rest, Torpor, Hibernaculum, Overwintering | Columbian ground squirrel, Indiana bat, woodland dormouse, Uinta ground squirrel, Olympic marmot |
+| nocturnal desert rodent | Desert pygmy mouse, Desert dormouse, Desert woodrat, Desert hedgehog, Desert pocket mouse | Cairo spiny mouse, Jaculus blanfordi, Allactaga euphratica, Jaculus jaculus, Desert woodrat | Noctua pronuba (mora), Bobrinski's jerboa, fat-tailed gerbil, Goldman's woodrat, small five-toed jerboa |
+| mammal that lays eggs | Platypus, Ixodes ricinus, Long-crested eagle, Short-beaked echidna, Boat-billed heron | Platypus (jediná stránka druhu; ostatné Monotreme, Echidna, Oviparity) | Mammalia (trieda), greater honeyguide (vták), Prototheria (podtrieda), Culex tarsalis (komár), Hypoderma lineatum (mucha) |
 
-Google rozumie pojmom (vie, že ježura je cicavec, ktorý kladie vajcia), my hľadáme slová. Tam, kde sú slová dopytu v názve alebo v prvej vete (desert woodrat, platypus), sme na tom rovnako.
+Google radí podľa pojmov a popularity: na „mammal that lays eggs“ dá Monotreme a Platypus, na „hibernates during winter“ len pojmové články a žiadne zviera. My hľadáme slová. Tam, kde sú slová dopytu v názve alebo v prvej vete (desert woodrat, platypus, Ethiopian wolf), sa zhodneme.
 
-Vyhľadávanie ADW sa správa ako náš `k4`: hľadá slová kdekoľvek v texte, stačí jedno (OR), stemuje. Pri „hibernates during winter“ je výborné, slová sú špecifické. Pri „carnivore africa endangered“ je prvý rad Carnivora a druhý parazit, pri „mammal that lays eggs“ trieda Mammalia, vták, komár a mucha, vtákopysk v prvých 10 nie je. ADW vracia aj stránky radov a tried, náš index má len druhy. Papagáje: ADW má pre dopyt len 4 druhy, všetky sú aj u nás, ale náš index ich dal až za 20. miesto, lebo 287 tisíc wiki stránok papagájov má slová dopytu v názve.
+Vyhľadávanie ADW sa správa ako náš `k4`: hľadá slová kdekoľvek v texte, stačí jedno (OR), stemuje. Pri „hibernates during winter“ je výborné, slová sú špecifické; tu je doménové vyhľadávanie lepšie než Google obmedzený na doménu. Pri „carnivore africa endangered“ je prvý rad Carnivora a druhý parazit, pri „mammal that lays eggs“ trieda Mammalia, vták, komár a mucha, vtákopysk v prvých 10 nie je. ADW vracia aj stránky radov a tried, náš index má len druhy. Papagáje: ADW má pre dopyt len 4 druhy, všetky sú aj u nás, ale náš index ich dal až za 20. miesto, lebo 287 tisíc wiki stránok papagájov má slová dopytu v názve.
 
 ## 6. GitHub a ZIP
 
-- Repozitár: https://github.com/JozefZiduliak/vinf, tag `v0.8.0`.
-- ZIP: `git archive --format=zip -o vinf-v0.8.0.zip v0.8.0` (bez `data/`, tá je git-ignored; dump, parquety a index sa dajú zreprodukovať príkazmi v `README.md`).
+- Repozitár: https://github.com/JozefZiduliak/vinf, tag `v0.8.1`.
+- ZIP: `git archive --format=zip -o vinf-v0.8.1.zip v0.8.1` (bez `data/`, tá je git-ignored; dump, parquety a index sa dajú zreprodukovať príkazmi v `README.md`).
 - Spustenie celej pipeline a všetkých dopytov: `README.md`, sekcie Stage 2, Stage 3, Evaluation.
